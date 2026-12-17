@@ -41,6 +41,10 @@ using namespace godot;
 
 static FmodServer* fmod_singleton;
 
+#ifdef __vita__
+extern void fmod_vita_init();
+#endif
+
 void initialize_fmod() {
 #ifdef TOOLS_ENABLED
     if (Engine::get_singleton()->is_editor_hint()) {
@@ -59,6 +63,10 @@ void initialize_fmod() {
 
 void initialize_fmod_module(ModuleInitializationLevel p_level) {
     if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
+#ifdef __vita__
+    fmod_vita_init();
+#endif
+
         // initialise filerunner singleton by calling it.
         FmodStringNames::create();
 #ifndef WEB_ENABLED
@@ -66,6 +74,9 @@ void initialize_fmod_module(ModuleInitializationLevel p_level) {
 #endif
     }
     if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+#ifdef __vita__
+    fmod_vita_init();
+#endif
         // Data
         ClassDB::register_abstract_class<FmodPerformanceData>();
 

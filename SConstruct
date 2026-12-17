@@ -12,10 +12,17 @@ ARGUMENTS.setdefault("build_profile", "build_profile.json")
 target_path = ARGUMENTS.pop("target_path", "demo/addons/fmod/libs/")
 target_name = ARGUMENTS.pop("target_name", "libGodotFmod")
 fmod_lib_dir = ARGUMENTS.pop("fmod_lib_dir", "libs/")
+vita = ARGUMENTS.pop("vita", "no").lower()
+is_vita = vita in ("yes", "true", "1", "on")
 
 # Godot's default web export runs without threads, and a web library must match the export's threading.
 if ARGUMENTS.get("platform") == "web":
     ARGUMENTS.setdefault("threads", "no")
+
+
+if is_vita:
+    ARGUMENTS["platform"] = "linux"
+    ARGUMENTS["arch"] = "arm32"
 
 env = SConscript("godot-cpp/SConstruct", {"api_version": "4.8"})
 
@@ -51,7 +58,7 @@ sources = [
     Glob('src/resources/*.cpp'),
     Glob('src/studio/*.cpp'),
     Glob('src/plugins/*.cpp')
-    ]
+]
 
 # Add documentation data for editor and debug builds
 if env["target"] in ["editor", "template_debug"]:
@@ -64,7 +71,59 @@ if env["target"] == "template_debug" or env["target"] == "editor":
     lfix = "L"
     debug = True
 
-if env["platform"] == "macos":
+if is_vita:
+    vitasdk = env.get("VITASDK") or os.environ.get("VITASDK", "/usr/local/vitasdk")
+    vita_bin = os.path.join(vitasdk, "bin")
+
+    for var in ("CCFLAGS", "CFLAGS", "CXXFLAGS", "LINKFLAGS"):
+        flags = list(env.get(var, []))
+        cleaned = []
+        skip_next = False
+        for f in flags:
+            if skip_next:
+                skip_next = False
+                continue
+            if f in ("-arch", "-isysroot"):
+                skip_next = True
+                continue
+            if f.startswith("-mmacosx-version-min"):
+                continue
+            cleaned.append(f)
+        env[var] = cleaned
+
+    env.PrependENVPath("PATH", vita_bin)
+    env.Replace(
+        CC=os.path.join(vita_bin, "arm-vita-eabi-gcc"),
+        CXX=os.path.join(vita_bin, "arm-vita-eabi-g++"),
+        AR=os.path.join(vita_bin, "arm-vita-eabi-ar"),
+        RANLIB=os.path.join(vita_bin, "arm-vita-eabi-ranlib"),
+        LINK=os.path.join(vita_bin, "arm-vita-eabi-g++"),
+    )
+
+    fmod_include_dirs = [
+        os.path.join(vitasdk, "arm-vita-eabi", "include"),
+        os.path.join(fmod_lib_dir, "android", "core", "inc"),
+        os.path.join(fmod_lib_dir, "android", "studio", "inc"),
+        "src/vita",
+    ]
+
+    env.Append(
+        CPPPATH=fmod_include_dirs,
+        LIBPATH=[os.path.join(vitasdk, "arm-vita-eabi", "lib")],
+        CCFLAGS=["-fno-short-enums"],
+        CPPDEFINES=["__vita__"],
+        LIBS=["kubridge_stub"],
+    )
+
+    sources += (
+        Glob("src/vita/*.c")
+        + Glob("src/vita/*.cpp")
+        + Glob("src/vita/reimpl/*.c")
+        + Glob("src/vita/so_util/*.c")
+    )
+
+
+elif env["platform"] == "macos":
     libfmod = 'libfmod%s.dylib' % lfix
     libfmodstudio = 'libfmodstudio%s.dylib' % lfix
 
@@ -170,20 +229,35 @@ else:
         ".nothreads" if env["platform"] == "web" and not env["threads"] else "",
         env["SHLIBSUFFIX"]
     )
-    library = env.SharedLibrary(target=target, source=sources)
+    if is_vita:
+        library = env.StaticLibrary(
+            "demo/addons/fmod/libs/vita/libGodotFmod.vita.{}".format(env["target"]),
+            source=sources,
+        )
+    else:
+        library = env.SharedLibrary(...)
+
 
 
 def copy_fmod_libraries(self, arg, env, executor = None):
     fmod_core_lib_dir = ""
     fmod_studio_lib_dir = ""
 
-    addon_fmod_libs_output = "{}{}/{}/".format(
-        target_path, env["platform"], env["arch"]
-    ) if per_arch_dir else "{}{}/".format(
-        target_path, env["platform"]
-    )
+    if is_vita:
+        addon_fmod_libs_output = "{}vita".format(
+            target_path
+        )
+    else:
+        addon_fmod_libs_output = "{}{}/{}/".format(
+            target_path, env["platform"], env["arch"]
+        ) if per_arch_dir else "{}{}/".format(
+            target_path, env["platform"]
+        )
 
-    if env["platform"] == "macos":
+    if is_vita:
+        fmod_core_lib_dir = env['fmod_lib_dir'] + 'android/core/lib/armeabi-v7a'
+        fmod_studio_lib_dir = env['fmod_lib_dir'] + 'android/studio/lib/armeabi-v7a'
+    elif env["platform"] == "macos":
         fmod_core_lib_dir = env['fmod_lib_dir'] + 'osx/core/lib/'
         fmod_studio_lib_dir = env['fmod_lib_dir'] + 'osx/studio/lib/'
     elif env["platform"] == "linux":

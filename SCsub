@@ -53,8 +53,26 @@ for source_pattern in [
 ]:
     fmod_env.add_source_files(env.modules_sources, source_pattern)
 
+if platform == "vita":
+    fmod_include_dirs = [
+        os.path.join(fmod_lib_dir, "android", "core", "inc"),
+        os.path.join(fmod_lib_dir, "android", "studio", "inc"),
+        "src/vita"
+    ]
 
-if platform == "macos":
+    link_dirs = []
+    link_libraries = []
+
+    env.Append(LIBS=["kubridge_stub"])
+
+    # fmod_env.Append(CPPDEFINES=["USE_SCELIBC_IO"])
+    # env.Append(LIBS=["SceLibcBridge_stub"])
+
+    fmod_env.add_source_files(env.modules_sources, "src/vita/*.c")
+    fmod_env.add_source_files(env.modules_sources, "src/vita/*.cpp")
+    fmod_env.add_source_files(env.modules_sources, "src/vita/reimpl/*.c")
+    fmod_env.add_source_files(env.modules_sources, "src/vita/so_util/*.c")
+elif platform == "macos":
     fmod_include_dirs = [
         os.path.join(fmod_lib_dir, "osx", "core", "inc"),
         os.path.join(fmod_lib_dir, "osx", "studio", "inc"),
