@@ -82,10 +82,12 @@ clock_t clock_soloader(void) {
     return sceKernelGetProcessTimeLow();
 }
 
+#ifdef GDEXTENSION
 int sigaction(int signum, const struct sigaction * act, struct sigaction * oldact) {
     l_warn("sigaction(%i, ...): not implemented", signum);
     return 0;
 }
+#endif
 
 int __system_property_get_soloader(const char *name, char *value) {
     l_warn("__system_property_get(%s, %p): not implemented", name, value);
