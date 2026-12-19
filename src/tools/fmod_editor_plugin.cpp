@@ -19,6 +19,7 @@ using namespace godot;
 #include "core/object/callable_mp.h"
 #include "core/object/object.h"
 #include "core/variant/typed_array.h"
+#include "editor/docks/editor_dock.h"
 #include "editor/editor_interface.h"
 #include "helpers/files.h"
 #include "nodes/fmod_bank_loader.h"
@@ -200,11 +201,10 @@ void FmodEditorPlugin::_notification(int p_what) {
             stop_audition();
             if (module_inspector_plugin.is_valid()) { remove_inspector_plugin(module_inspector_plugin); }
             if (module_export_plugin.is_valid()) { remove_export_plugin(module_export_plugin); }
-            if (main_screen != nullptr) {
-                if (main_screen->get_parent() != nullptr) {
-                    main_screen->get_parent()->remove_child(main_screen);
-                }
-                memdelete(main_screen);
+            if (editor_dock != nullptr) {
+                remove_dock(editor_dock);
+                memdelete(editor_dock);
+                editor_dock = nullptr;
                 main_screen = nullptr;
             }
             project_banks.clear();
@@ -213,30 +213,14 @@ void FmodEditorPlugin::_notification(int p_what) {
     }
 }
 
-bool FmodEditorPlugin::has_main_screen() const {
-    return true;
-}
-
-String FmodEditorPlugin::get_plugin_name() const {
-    return "FMOD";
-}
-
-const Ref<Texture2D> FmodEditorPlugin::get_plugin_icon() const {
-    return module_icon;
-}
-
-void FmodEditorPlugin::make_visible(bool p_visible) {
-    if (main_screen == nullptr) { return; }
-    if (!p_visible && selection_target.is_valid()) {
-        selection_target = ObjectID();
-        selecting_bank = false;
-        refresh_tree();
-    }
-    main_screen->set_visible(p_visible);
-    if (p_visible) { refresh_tree(); }
-}
-
 void FmodEditorPlugin::create_main_screen() {
+    editor_dock = memnew(EditorDock);
+    editor_dock->set_name("FmodModuleEditorDock");
+    editor_dock->set_title("FMOD");
+    editor_dock->set_dock_icon(module_icon);
+    editor_dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
+    editor_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN);
+
     main_screen = memnew(VBoxContainer);
     main_screen->set_name("FmodModuleEditor");
     main_screen->set_h_size_flags(Control::SIZE_EXPAND_FILL);
@@ -296,8 +280,8 @@ void FmodEditorPlugin::create_main_screen() {
     parameter_container->hide();
     main_screen->add_child(parameter_container);
 
-    EditorInterface::get_singleton()->get_editor_main_screen()->add_child(main_screen);
-    main_screen->hide();
+    editor_dock->add_child(main_screen);
+    add_dock(editor_dock);
     set_node_icons();
 }
 
@@ -585,7 +569,7 @@ void FmodEditorPlugin::open_event_selector(ObjectID p_target) {
     selecting_bank = false;
     search_field->clear();
     refresh_tree();
-    EditorInterface::get_singleton()->set_main_screen_editor(get_plugin_name());
+    editor_dock->make_visible();
 }
 
 void FmodEditorPlugin::open_bank_selector(ObjectID p_target) {
@@ -593,7 +577,7 @@ void FmodEditorPlugin::open_bank_selector(ObjectID p_target) {
     selecting_bank = true;
     search_field->clear();
     refresh_tree();
-    EditorInterface::get_singleton()->set_main_screen_editor(get_plugin_name());
+    editor_dock->make_visible();
 }
 
 void FmodEditorPlugin::populate_event_parameters(Object* p_target, const Ref<FmodEventDescription>& p_description) {
@@ -656,9 +640,7 @@ void FmodEditorPlugin::copy_selected_guid() {
         guid = fmod_guid_to_string(vca->get_guid());
     }
 
-    if (!guid.is_empty()) {
-        DisplayServer::get_singleton()->clipboard_set(guid);
-    }
+    if (!guid.is_empty()) { DisplayServer::get_singleton()->clipboard_set(guid); }
 }
 
 FmodModuleInspectorPlugin::FmodModuleInspectorPlugin(FmodEditorPlugin* p_editor_plugin) {
