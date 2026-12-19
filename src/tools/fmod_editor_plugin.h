@@ -29,6 +29,7 @@ namespace godot {
     class Button;
     class CheckButton;
     class Control;
+    class EditorDock;
     class LineEdit;
     class Tree;
     class VBoxContainer;
@@ -41,10 +42,6 @@ namespace godot {
 #ifdef GDEXTENSION
         void _ready() override;
 #else
-    bool has_main_screen() const override;
-    String get_plugin_name() const override;
-    const Ref<Texture2D> get_plugin_icon() const override;
-    void make_visible(bool p_visible) override;
     void _notification(int p_what);
 #endif
 
@@ -75,6 +72,7 @@ namespace godot {
         void update_godot_bus_settings_visibility();
 
 #ifndef GDEXTENSION
+        EditorDock* editor_dock = nullptr;
         Control* main_screen = nullptr;
         LineEdit* search_field = nullptr;
         Tree* bank_tree = nullptr;
