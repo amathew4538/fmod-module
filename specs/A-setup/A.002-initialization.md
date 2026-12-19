@@ -11,9 +11,9 @@ Output devices and the mixer at run time are A.3; FMOD logging and profiling are
 - **A.2.2**: FMOD starts automatically when the game starts, using the Project Settings values.
 - **A.2.3**: Game code turns automatic start off and starts FMOD itself with settings of its own, before any other FMOD call.
 - **A.2.4**: Game developers choose in Project Settings whether nodes find events and parameters by path and name or by GUID and ID.
-- **A.2.5**: Game developers set in Project Settings the folder holding the project's banks, used by the editor addon.
+- **A.2.5**: Game developers set in Project Settings the folder holding the project's banks, used by the editor integration.
 
 ## Rules
-- **A.2.R1**: FMOD always starts in the editor, whatever the automatic start setting, so that the editor addon can read banks and audition events.
+- **A.2.R1**: FMOD always starts in the editor, whatever the automatic start setting, so that the editor integration can read banks and audition events.
 - **A.2.R2**: Calling FMOD before it is started reports an error and never crashes.
 - **A.2.R3**: 3D positions use Godot's units: 3D distances in meters and 2D distances in pixels, converted to meters with the 2D and 3D distance factor settings.

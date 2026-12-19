@@ -1,3 +1,3 @@
 # A: Setup
 
-Bringing FMOD into a Godot project: installing the addon, configuring FMOD from Project Settings, starting it, and choosing how it outputs sound.
+Bringing FMOD into a Godot project as an addon or module: configuring it from Project Settings, starting it, and choosing how it outputs sound.
