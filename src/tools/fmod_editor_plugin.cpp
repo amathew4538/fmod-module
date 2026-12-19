@@ -18,7 +18,6 @@ using namespace godot;
 #include "core/io/image.h"
 #include "core/object/callable_mp.h"
 #include "core/object/object.h"
-#include "core/object/object_db.h"
 #include "core/variant/typed_array.h"
 #include "editor/editor_interface.h"
 #include "helpers/files.h"
@@ -27,14 +26,14 @@ using namespace godot;
 #include "nodes/fmod_event_emitter_3d.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
-#include "scene/gui/check_box.h"
+#include "scene/gui/check_button.h"
 #include "scene/gui/label.h"
 #include "scene/gui/line_edit.h"
 #include "scene/gui/option_button.h"
 #include "scene/gui/spin_box.h"
 #include "scene/gui/tree.h"
 #include "scene/resources/image_texture.h"
-#include "servers/display_server.h"
+#include "servers/display/display_server.h"
 #include "studio/fmod_event_description.h"
 #include "studio/fmod_parameter_description.h"
 #endif
@@ -202,7 +201,9 @@ void FmodEditorPlugin::_notification(int p_what) {
             if (module_inspector_plugin.is_valid()) { remove_inspector_plugin(module_inspector_plugin); }
             if (module_export_plugin.is_valid()) { remove_export_plugin(module_export_plugin); }
             if (main_screen != nullptr) {
-                if (main_screen->get_parent() != nullptr) { remove_control_from_main_screen(main_screen); }
+                if (main_screen->get_parent() != nullptr) {
+                    main_screen->get_parent()->remove_child(main_screen);
+                }
                 memdelete(main_screen);
                 main_screen = nullptr;
             }
@@ -220,7 +221,7 @@ String FmodEditorPlugin::get_plugin_name() const {
     return "FMOD";
 }
 
-const Ref<Texture2D>& FmodEditorPlugin::get_plugin_icon() const {
+const Ref<Texture2D> FmodEditorPlugin::get_plugin_icon() const {
     return module_icon;
 }
 
@@ -295,7 +296,7 @@ void FmodEditorPlugin::create_main_screen() {
     parameter_container->hide();
     main_screen->add_child(parameter_container);
 
-    add_control_to_main_screen(main_screen);
+    EditorInterface::get_singleton()->get_editor_main_screen()->add_child(main_screen);
     main_screen->hide();
     set_node_icons();
 }
@@ -568,7 +569,7 @@ void FmodEditorPlugin::select_tree_item() {
         }
     } else if (selected_description.is_valid()) {
         target->set("event_name", selected_description->get_path());
-        target->set("event_guid", selected_description->get_guid());
+        target->set("event_guid", fmod_guid_to_string(selected_description->get_guid()));
         populate_event_parameters(target, selected_description);
     } else {
         return;
@@ -641,17 +642,23 @@ void FmodEditorPlugin::copy_selected_path() {
 void FmodEditorPlugin::copy_selected_guid() {
     TreeItem* item = bank_tree->get_selected();
     if (item == nullptr) { return; }
+
     Object* object = item->get_metadata(0);
     if (object == nullptr || Object::cast_to<FmodBank>(object) != nullptr) { return; }
+
     String guid;
+
     if (FmodEventDescription* event = Object::cast_to<FmodEventDescription>(object)) {
-        guid = event->get_guid();
+        guid = fmod_guid_to_string(event->get_guid());
     } else if (FmodBus* bus = Object::cast_to<FmodBus>(object)) {
-        guid = bus->get_guid();
+        guid = fmod_guid_to_string(bus->get_guid());
     } else if (FmodVCA* vca = Object::cast_to<FmodVCA>(object)) {
-        guid = vca->get_guid();
+        guid = fmod_guid_to_string(vca->get_guid());
     }
-    if (!guid.is_empty()) { DisplayServer::get_singleton()->clipboard_set(guid); }
+
+    if (!guid.is_empty()) {
+        DisplayServer::get_singleton()->clipboard_set(guid);
+    }
 }
 
 FmodModuleInspectorPlugin::FmodModuleInspectorPlugin(FmodEditorPlugin* p_editor_plugin) {

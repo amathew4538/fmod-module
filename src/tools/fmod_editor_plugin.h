@@ -14,7 +14,7 @@
 #include "core/object/object_id.h"
 #include "core/templates/hash_map.h"
 #include "core/templates/vector.h"
-#include "core/variant/packed_array.h"
+#include "core/variant/variant.h"
 #include "editor/inspector/editor_inspector.h"
 #include "editor/plugins/editor_plugin.h"
 #include "scene/resources/texture.h"
@@ -43,9 +43,9 @@ namespace godot {
 #else
     bool has_main_screen() const override;
     String get_plugin_name() const override;
-    const Ref<Texture2D>& get_plugin_icon() const override;
+    const Ref<Texture2D> get_plugin_icon() const override;
     void make_visible(bool p_visible) override;
-    void _notification(int p_what) override;
+    void _notification(int p_what);
 #endif
 
 #ifdef GDEXTENSION
