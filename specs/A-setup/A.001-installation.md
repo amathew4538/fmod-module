@@ -1,15 +1,15 @@
 # A.1: Installation
 
-Game developers add FMOD to a Godot project by copying one addon folder and enabling its plugin.
+Game developers add FMOD to a Godot project either as a GDExtension addon or as a built-in module in a custom Godot build.
 
-The addon carries everything a project needs: the native libraries of every supported platform, the FMOD runtime libraries they load, and the editor tooling. Nothing has to be built, downloaded from FMOD or placed by hand (§4).
+The addon carries the native libraries, the FMOD runtime libraries they load, and the editor tooling. A module build puts that integration in the engine itself and works without the addon; it requires building Godot with the matching FMOD SDK (§4).
 
 Configuring FMOD once installed is A.2; the platforms the addon ships for are F.1.
 
 ## Capabilities
-- **A.1.1**: Game developers install FMOD GDExtension by copying the released `addons/fmod` folder into their project and enabling the plugin.
+- **A.1.1**: Game developers install FMOD either by copying the released `addons/fmod` folder into their project and enabling the plugin, or by integrating the FMOD module into a custom Godot build.
 - **A.1.2**: Once started, FMOD updates every frame by itself, with or without the plugin enabled, and stops updating when it shuts down.
-- **A.1.3**: A project upgrades to a new FMOD GDExtension release by replacing the addon folder, with no other step.
+- **A.1.3**: A project upgrades to a new FMOD GDExtension release by replacing the addon folder, or upgrades its module build by rebuilding Godot with the new FMOD module and matching SDK.
 
 ## Rules
 - **A.1.R1**: The addon ships the FMOD runtime libraries matching the FMOD version it was built against.

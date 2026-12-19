@@ -123,6 +123,9 @@ void initialize_fmod_module(ModuleInitializationLevel p_level) {
     if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
         ClassDB::register_class<FmodEditorExportPlugin>();
         ClassDB::register_class<FmodEditorPlugin>();
+#ifndef GDEXTENSION
+        ClassDB::register_internal_class<FmodModuleInspectorPlugin>();
+#endif
         EditorPlugins::add_by_type<FmodEditorPlugin>();
     }
 #endif

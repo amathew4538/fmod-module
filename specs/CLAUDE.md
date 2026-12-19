@@ -1,6 +1,6 @@
 # Specs
 
-This directory is the guidance of the project: what FMOD GDExtension offers its users, the rules every implementation follows, and what it deliberately does not do.
+This directory is the guidance of the project: what FMOD's GDExtension and module integrations offer users, the rules every implementation follows, and what they deliberately do not do.
 
 - Writing or editing a spec or the constitution: read [FORMAT.md](FORMAT.md).
 - IDs, statuses, hashes, adding or dropping items: read [TRACKER.md](TRACKER.md).
@@ -10,7 +10,7 @@ This directory is the guidance of the project: what FMOD GDExtension offers its 
 - **A spec is the target the code aims at.** It describes the current intended state of the product; nothing dead appears in a spec file. Specs change in the same change as the code. When code and spec disagree, either the tracker says the work is not done yet (`todo`, `partial`), or the spec is outdated and gets updated in that change. The record of what changed is the git history of `specs/`; the tracker keeps only the IDs of deleted items, so they are never reused.
 - **A spec states a lasting concept of the product, in the present tense:** capabilities that hold for users, rules that always or never hold, and non-goals (what is deliberately not offered, and why). Details stay in the code: a helper, an option, a single FMOD function wrapper or a small convenience needs no spec.
 - **A capability describes the product only when the tracker says `done`.** Check `python specs/check_specs.py --summary <ID>` before relying on one. Specs are never quoted as user documentation.
-- **Scope:** FMOD GDExtension as its users meet it: the native extension, the GDScript editor addon (`demo/addons/fmod/`) and the Android plugin. Releases, CI, documentation, the demo scenes and contributing are out of scope.
+- **Scope:** FMOD's GDExtension and module integrations as users meet them: the native runtime, GDScript editor addon (`demo/addons/fmod/`), module editor tooling and Android plugin. Releases, CI, documentation, the demo scenes and contributing are out of scope.
 - **Usual actors** in capability sentences: game developer (implied when no actor is named), sound designer (authors in FMOD Studio and checks the result in Godot), player.
 - **Spec IDs appear only in `specs/` and in commit messages**, never in code, comments, docs or CI files, so the checker resolves every in-repo reference.
 
