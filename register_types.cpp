@@ -125,6 +125,7 @@ void initialize_fmod_module(ModuleInitializationLevel p_level) {
         ClassDB::register_class<FmodEditorPlugin>();
 #ifndef GDEXTENSION
         ClassDB::register_internal_class<FmodModuleInspectorPlugin>();
+        ClassDB::register_internal_class<FmodModuleBankPathEditor>();
 #endif
         EditorPlugins::add_by_type<FmodEditorPlugin>();
     }

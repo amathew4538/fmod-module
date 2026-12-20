@@ -28,6 +28,7 @@ using namespace godot;
 #include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
 #include "scene/gui/check_button.h"
+#include "scene/gui/item_list.h"
 #include "scene/gui/label.h"
 #include "scene/gui/line_edit.h"
 #include "scene/gui/option_button.h"
@@ -71,11 +72,13 @@ static void add_elements_to_tree(
             category = p_tree->create_item(p_parent);
             category->set_text(0, p_category_name);
             category->set_icon(0, p_icon);
+            category->set_collapsed(false);
         }
         TreeItem* item = p_tree->create_item(category);
         item->set_text(0, path);
         item->set_metadata(0, element);
         item->set_icon(0, p_icon);
+        item->set_tooltip_text(0, path);
     }
 }
 #endif
@@ -250,6 +253,12 @@ void FmodEditorPlugin::create_main_screen() {
     toolbar->add_child(copy_guid_button);
     copy_guid_button->connect("pressed", callable_mp(this, &FmodEditorPlugin::copy_selected_guid));
 
+    cancel_selection_button = memnew(Button);
+    cancel_selection_button->set_text("Cancel Selection");
+    cancel_selection_button->hide();
+    toolbar->add_child(cancel_selection_button);
+    cancel_selection_button->connect("pressed", callable_mp(this, &FmodEditorPlugin::cancel_selection));
+
     play_button = memnew(Button);
     play_button->set_text("Play");
     play_button->set_disabled(true);
@@ -387,6 +396,7 @@ void FmodEditorPlugin::refresh_tree() {
         bank_item->set_text(0, bank_path);
         bank_item->set_metadata(0, bank);
         bank_item->set_icon(0, module_icon);
+        bank_item->set_collapsed(false);
 
         Array buses = bank->get_bus_list();
         Array vcas = bank->get_vca_list();
@@ -535,6 +545,9 @@ void FmodEditorPlugin::select_tree_item() {
     TreeItem* item = bank_tree->get_selected();
     if (target == nullptr || item == nullptr) {
         selection_target = ObjectID();
+        selecting_bank = false;
+        cancel_selection_button->hide();
+        refresh_tree();
         return;
     }
 
@@ -543,14 +556,15 @@ void FmodEditorPlugin::select_tree_item() {
 
     if (selecting_bank) {
         FmodBank* bank = Object::cast_to<FmodBank>(selected_object);
-        FmodBankLoader* bank_loader = Object::cast_to<FmodBankLoader>(target);
-        if (bank == nullptr || bank_loader == nullptr) { return; }
-        Array bank_paths = bank_loader->get_bank_paths();
-        String bank_path = bank->get_godot_res_path();
-        if (!bank_paths.has(bank_path)) {
-            bank_paths.append(bank_path);
-            bank_loader->set_bank_paths(bank_paths);
+        FmodModuleBankPathEditor* bank_path_editor = Object::cast_to<FmodModuleBankPathEditor>(target);
+        if (bank == nullptr || bank_path_editor == nullptr) {
+            selection_target = ObjectID();
+            selecting_bank = false;
+            cancel_selection_button->hide();
+            refresh_tree();
+            return;
         }
+        bank_path_editor->add_bank_path(bank->get_godot_res_path());
     } else if (selected_description.is_valid()) {
         target->set("event_name", selected_description->get_path());
         target->set("event_guid", fmod_guid_to_string(selected_description->get_guid()));
@@ -561,12 +575,21 @@ void FmodEditorPlugin::select_tree_item() {
 
     selection_target = ObjectID();
     selecting_bank = false;
+    cancel_selection_button->hide();
+    refresh_tree();
+}
+
+void FmodEditorPlugin::cancel_selection() {
+    selection_target = ObjectID();
+    selecting_bank = false;
+    cancel_selection_button->hide();
     refresh_tree();
 }
 
 void FmodEditorPlugin::open_event_selector(ObjectID p_target) {
     selection_target = p_target;
     selecting_bank = false;
+    cancel_selection_button->show();
     search_field->clear();
     refresh_tree();
     editor_dock->make_visible();
@@ -575,6 +598,7 @@ void FmodEditorPlugin::open_event_selector(ObjectID p_target) {
 void FmodEditorPlugin::open_bank_selector(ObjectID p_target) {
     selection_target = p_target;
     selecting_bank = true;
+    cancel_selection_button->show();
     search_field->clear();
     refresh_tree();
     editor_dock->make_visible();
@@ -654,16 +678,8 @@ bool FmodModuleInspectorPlugin::can_handle(Object* p_object) {
 }
 
 void FmodModuleInspectorPlugin::parse_category(Object* p_object, const String& p_category) {
-    if (Object::cast_to<FmodBankLoader>(p_object) != nullptr && p_category == "FmodBankLoader") {
-        Button* button = memnew(Button);
-        button->set_text("Add Bank from FMOD Explorer");
-        button->connect(
-            "pressed",
-            callable_mp(editor_plugin, &FmodEditorPlugin::open_bank_selector).bind(p_object->get_instance_id())
-        );
-        add_custom_control(button);
-    } else if ((Object::cast_to<FmodEventEmitter2D>(p_object) != nullptr && p_category == "FmodEventEmitter2D")
-               || (Object::cast_to<FmodEventEmitter3D>(p_object) != nullptr && p_category == "FmodEventEmitter3D")) {
+    if ((Object::cast_to<FmodEventEmitter2D>(p_object) != nullptr && p_category == "FmodEventEmitter2D")
+        || (Object::cast_to<FmodEventEmitter3D>(p_object) != nullptr && p_category == "FmodEventEmitter3D")) {
         Button* button = memnew(Button);
         button->set_text("Choose Event from FMOD Explorer");
         button->connect(
@@ -673,6 +689,134 @@ void FmodModuleInspectorPlugin::parse_category(Object* p_object, const String& p
         add_custom_control(button);
     }
 }
+
+bool FmodModuleInspectorPlugin::parse_property(
+    Object* p_object,
+    const Variant::Type,
+    const String& p_path,
+    const PropertyHint,
+    const String&,
+    const BitField<PropertyUsageFlags>,
+    const bool
+) {
+    if (Object::cast_to<FmodBankLoader>(p_object) == nullptr || p_path != "bank_paths") { return false; }
+    add_property_editor(p_path, memnew(FmodModuleBankPathEditor(editor_plugin)), false, "FMOD Banks");
+    return true;
+}
+
+FmodModuleBankPathEditor::FmodModuleBankPathEditor(FmodEditorPlugin* p_editor_plugin) {
+    editor_plugin = p_editor_plugin;
+    set_label("FMOD Banks");
+
+    VBoxContainer* container = memnew(VBoxContainer);
+    add_child(container);
+
+    HBoxContainer* controls = memnew(HBoxContainer);
+    container->add_child(controls);
+
+    Button* add_button = memnew(Button);
+    add_button->set_text("Add from FMOD Explorer");
+    controls->add_child(add_button);
+    add_button->connect(
+        "pressed",
+        callable_mp(editor_plugin, &FmodEditorPlugin::open_bank_selector).bind(get_instance_id())
+    );
+
+    Button* remove_button = memnew(Button);
+    remove_button->set_text("Remove");
+    controls->add_child(remove_button);
+    remove_button->connect("pressed", callable_mp(this, &FmodModuleBankPathEditor::remove_selected_path));
+
+    Button* up_button = memnew(Button);
+    up_button->set_text("Up");
+    controls->add_child(up_button);
+    up_button->connect("pressed", callable_mp(this, &FmodModuleBankPathEditor::move_selected_path).bind(false));
+
+    Button* down_button = memnew(Button);
+    down_button->set_text("Down");
+    controls->add_child(down_button);
+    down_button->connect("pressed", callable_mp(this, &FmodModuleBankPathEditor::move_selected_path).bind(true));
+
+    bank_list = memnew(ItemList);
+    bank_list->set_select_mode(ItemList::SELECT_SINGLE);
+    bank_list->set_custom_minimum_size(Size2(0, 100));
+    container->add_child(bank_list);
+
+    HBoxContainer* manual_controls = memnew(HBoxContainer);
+    container->add_child(manual_controls);
+
+    manual_path = memnew(LineEdit);
+    manual_path->set_placeholder("res://path/to/bank.bank");
+    manual_path->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+    manual_controls->add_child(manual_path);
+
+    Button* manual_add_button = memnew(Button);
+    manual_add_button->set_text("Add Path");
+    manual_controls->add_child(manual_add_button);
+    manual_add_button->connect("pressed", callable_mp(this, &FmodModuleBankPathEditor::add_manual_path));
+    manual_path->connect("text_submitted", callable_mp(this, &FmodModuleBankPathEditor::add_manual_path_from_text));
+}
+
+void FmodModuleBankPathEditor::update_property() {
+    bank_list->clear();
+    Array bank_paths = get_edited_property_value();
+    for (int i = 0; i < bank_paths.size(); ++i) {
+        bank_list->add_item(bank_paths[i]);
+    }
+    if (last_selected_index >= 0 && last_selected_index < bank_paths.size()) { bank_list->select(last_selected_index); }
+    last_selected_index = -1;
+}
+
+void FmodModuleBankPathEditor::add_bank_path(const String& p_path) {
+    Array bank_paths = get_edited_property_value();
+    if (bank_paths.has(p_path)) { return; }
+    bank_paths = bank_paths.duplicate();
+    bank_paths.append(p_path);
+    emit_changed(get_edited_property(), bank_paths);
+}
+
+void FmodModuleBankPathEditor::add_manual_path() {
+    String path = manual_path->get_text();
+    if (!path.begins_with("res://") || !path.ends_with(".bank")) { return; }
+    add_bank_path(path);
+    manual_path->clear();
+}
+
+void FmodModuleBankPathEditor::add_manual_path_from_text(const String&) {
+    add_manual_path();
+}
+
+void FmodModuleBankPathEditor::remove_selected_path() {
+    Vector<int> selected_items = bank_list->get_selected_items();
+    if (selected_items.is_empty()) { return; }
+
+    Array bank_paths = get_edited_property_value();
+    bank_paths = bank_paths.duplicate();
+    int selected_index = selected_items[0];
+    bank_paths.remove_at(selected_index);
+    last_selected_index = selected_index < bank_paths.size() ? selected_index : selected_index - 1;
+    emit_changed(get_edited_property(), bank_paths);
+}
+
+void FmodModuleBankPathEditor::move_selected_path(bool p_down) {
+    Vector<int> selected_items = bank_list->get_selected_items();
+    if (selected_items.is_empty()) { return; }
+
+    Array bank_paths = get_edited_property_value();
+    bank_paths = bank_paths.duplicate();
+    int selected_index = selected_items[0];
+    int boundary = p_down ? bank_paths.size() - 1 : 0;
+    if (selected_index == boundary) { return; }
+
+    int new_index = p_down ? selected_index + 1 : selected_index - 1;
+    Variant path = bank_paths[selected_index];
+    bank_paths.remove_at(selected_index);
+    bank_paths.insert(new_index, path);
+    last_selected_index = new_index;
+    emit_changed(get_edited_property(), bank_paths);
+}
+
+void FmodModuleBankPathEditor::_bind_methods() {}
 
 void FmodModuleInspectorPlugin::_bind_methods() {}
 #endif

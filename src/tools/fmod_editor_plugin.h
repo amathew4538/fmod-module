@@ -30,6 +30,7 @@ namespace godot {
     class CheckButton;
     class Control;
     class EditorDock;
+    class ItemList;
     class LineEdit;
     class Tree;
     class VBoxContainer;
@@ -78,6 +79,7 @@ namespace godot {
         Tree* bank_tree = nullptr;
         Button* play_button = nullptr;
         Button* stop_button = nullptr;
+        Button* cancel_selection_button = nullptr;
         CheckButton* fade_out_toggle = nullptr;
         VBoxContainer* parameter_container = nullptr;
         Ref<Texture2D> module_icon;
@@ -106,6 +108,7 @@ namespace godot {
         void copy_selected_path();
         void copy_selected_guid();
         void select_tree_item();
+        void cancel_selection();
         void populate_event_parameters(Object* p_target, const Ref<FmodEventDescription>& p_description);
         void restore_node_icons();
         void set_node_icons();
@@ -116,6 +119,28 @@ namespace godot {
     };
 
 #ifndef GDEXTENSION
+    class FmodModuleBankPathEditor : public EditorProperty {
+        GDCLASS(FmodModuleBankPathEditor, EditorProperty)
+
+        FmodEditorPlugin* editor_plugin = nullptr;
+        ItemList* bank_list = nullptr;
+        LineEdit* manual_path = nullptr;
+        int last_selected_index = -1;
+
+        void add_manual_path();
+        void add_manual_path_from_text(const String& p_text);
+        void remove_selected_path();
+        void move_selected_path(bool p_down);
+
+    protected:
+        static void _bind_methods();
+
+    public:
+        explicit FmodModuleBankPathEditor(FmodEditorPlugin* p_editor_plugin);
+        void update_property() override;
+        void add_bank_path(const String& p_path);
+    };
+
     class FmodModuleInspectorPlugin : public EditorInspectorPlugin {
         GDCLASS(FmodModuleInspectorPlugin, EditorInspectorPlugin)
 
@@ -128,6 +153,15 @@ namespace godot {
         explicit FmodModuleInspectorPlugin(FmodEditorPlugin* p_editor_plugin);
         bool can_handle(Object* p_object) override;
         void parse_category(Object* p_object, const String& p_category) override;
+        bool parse_property(
+            Object* p_object,
+            const Variant::Type p_type,
+            const String& p_path,
+            const PropertyHint p_hint,
+            const String& p_hint_text,
+            const BitField<PropertyUsageFlags> p_usage,
+            const bool p_wide = false
+        ) override;
     };
 #endif
 
